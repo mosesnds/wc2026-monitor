@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WC2026 Monitor — 世界杯实时追踪</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f12;--bg2:#13161b;--bg3:#1a1d24;--bg4:#20242e;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --text:#e8eaf0;--text2:#8b90a0;--text3:#565b6b;
+  --green:#39e07a;--green-dim:rgba(57,224,122,0.12);
+  --amber:#f5a623;--amber-dim:rgba(245,166,35,0.12);
+  --red:#ff4d4d;--red-dim:rgba(255,77,77,0.1);
+  --blue:#5b9cf6;--blue-dim:rgba(91,156,246,0.1);
+  --purple:#a78bfa;--purple-dim:rgba(167,139,250,0.1);
+  --accent:#39e07a;
+  --sidebar-w:200px;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'Inter',system-ui,sans-serif;
+  --radius:6px;--radius-lg:10px;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);display:flex;min-height:100vh;line-height:1.5}
+
+/* ── SIDEBAR ─────────────────────────────────────────── */
+.sidebar{width:var(--sidebar-w);background:var(--bg2);border-right:1px solid var(--border);position:fixed;top:0;left:0;height:100vh;display:flex;flex-direction:column;padding:1.25rem 0;z-index:100;overflow-y:auto}
+.sidebar-logo{display:flex;align-items:center;gap:8px;padding:0 1.25rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0}
+.logo-icon{font-size:18px}
+.logo-text{font-family:var(--mono);font-size:15px;font-weight:500;color:var(--text);letter-spacing:-.5px}
+.logo-accent{color:var(--accent)}
+.live-indicator{display:flex;align-items:center;gap:6px;padding:.75rem 1.25rem;flex-shrink:0}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.live-label{font-family:var(--mono);font-size:11px;color:var(--green);letter-spacing:1px}
+.nav-list{list-style:none;padding:.5rem 0;flex:1}
+.nav-link{display:flex;align-items:center;gap:10px;padding:.6rem 1.25rem;font-size:13px;color:var(--text2);text-decoration:none;border-left:2px solid transparent;transition:color .15s,background .15s;white-space:nowrap}
+.nav-link:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav-link.active{color:var(--accent);border-left-color:var(--accent);background:var(--green-dim)}
+.nav-link svg{flex-shrink:0;opacity:.7}
+.nav-link.active svg{opacity:1}
+.pm-sidebar-btn{margin:0 1rem 1rem;display:flex;align-items:center;justify-content:center;gap:6px;padding:.5rem;border-radius:var(--radius);background:var(--bg3);border:1px solid var(--border2);color:var(--text2);font-size:12px;text-decoration:none;transition:color .15s,border-color .15s;flex-shrink:0}
+.pm-sidebar-btn:hover{color:var(--accent);border-color:var(--green)}
+
+/* ── MAIN ────────────────────────────────────────────── */
+.main{margin-left:var(--sidebar-w);flex:1;padding:2rem 2.5rem;max-width:1140px}
+.section{display:none}.section.active{display:block}
+.section-header{display:flex;align-items:baseline;gap:1rem;margin-bottom:1.75rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)}
+.section-title{font-size:20px;font-weight:600;color:var(--text)}
+.section-meta{font-size:12px;color:var(--text3);font-family:var(--mono)}
+
+/* ── KPI ─────────────────────────────────────────────── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:2rem}
+.kpi-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.125rem}
+.kpi-label{font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;font-family:var(--mono)}
+.kpi-value{font-size:17px;font-weight:600;color:var(--text);margin-bottom:4px}
+.kpi-sub{font-size:11px;color:var(--text2)}
+.accent-green{color:var(--green)!important}
+.accent-amber{color:var(--amber)!important}
+.accent-red{color:var(--red)!important}
+.mono{font-family:var(--mono)!important}
+
+/* ── LAYOUT ──────────────────────────────────────────── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:2rem;margin-bottom:1.5rem}
+.widget-label{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;font-family:var(--mono);margin-bottom:.75rem}
+
+/* ── ODDS ROW (mini) ─────────────────────────────────── */
+.odds-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.odds-row:last-child{border-bottom:none}
+.odds-flag{font-size:18px;width:26px;text-align:center;flex-shrink:0}
+.odds-name{font-size:13px;color:var(--text);width:64px;flex-shrink:0}
+.odds-bar-wrap{flex:1;height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden}
+.odds-bar{height:3px;border-radius:2px;transition:width .6s}
+.odds-pct{font-family:var(--mono);font-size:13px;font-weight:500;width:42px;text-align:right}
+.odds-chg{font-family:var(--mono);font-size:11px;width:44px;text-align:right}
+.chg-up{color:var(--green)}.chg-dn{color:var(--red)}.chg-neu{color:var(--text3)}
+.sig-badge{font-size:10px;font-family:var(--mono);padding:2px 6px;border-radius:4px;white-space:nowrap}
+.sig-buy{background:var(--green-dim);color:var(--green)}
+.sig-sell{background:var(--red-dim);color:var(--red)}
+.sig-hold{background:var(--amber-dim);color:var(--amber)}
+
+/* ── ODDS FULL TABLE ─────────────────────────────────── */
+.odds-full-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+.odds-rank{font-family:var(--mono);font-size:11px;color:var(--text3);width:24px}
+.odds-full-bar-wrap{flex:1;height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.odds-full-bar{height:4px;border-radius:2px}
+.odds-full-pct{font-family:var(--mono);font-size:14px;font-weight:500;width:48px;text-align:right}
+.odds-full-chg{font-family:var(--mono);font-size:12px;width:50px;text-align:right}
+.table-footer{font-size:11px;color:var(--text3);margin-top:1rem}
+.link{color:var(--blue);text-decoration:none}.link:hover{text-decoration:underline}
+
+/* ── MOVERS ──────────────────────────────────────────── */
+.mover-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.mover-row:last-child{border-bottom:none}
+.mover-team{flex:1;color:var(--text)}
+.mover-from{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.mover-arrow{color:var(--text3);font-size:10px}
+.mover-to{font-family:var(--mono);font-size:12px;font-weight:500}
+.mover-delta{font-family:var(--mono);font-size:11px;width:40px;text-align:right}
+
+/* ── SENTIMENT ───────────────────────────────────────── */
+.sentiment-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sentiment-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:10px}
+.sentiment-val{font-family:var(--mono);font-size:18px;font-weight:500;margin-bottom:3px}
+.sentiment-lbl{font-size:11px;color:var(--text3)}
+
+/* ── UPCOMING MATCHES ────────────────────────────────── */
+.upcoming-matches{display:flex;flex-direction:column;gap:8px}
+.match-row{display:grid;grid-template-columns:80px 1fr auto 1fr 110px 80px;align-items:center;gap:12px;padding:10px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-size:13px}
+.match-date{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.match-home{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.match-away{display:flex;align-items:center;gap:8px}
+.match-vs{font-family:var(--mono);font-size:11px;color:var(--text3);text-align:center}
+.match-venue{font-size:11px;color:var(--text3);text-align:right}
+.match-prob{font-family:var(--mono);font-size:11px;color:var(--text2)}
+
+/* ── TEAM SELECTOR ───────────────────────────────────── */
+.team-selector{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:1.5rem}
+.team-btn{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.team-btn:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
+.team-btn.active{color:var(--accent);border-color:var(--green);background:var(--green-dim)}
+
+/* ── TEAM PROFILE ────────────────────────────────────── */
+.profile-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem}
+.profile-header{display:flex;align-items:flex-start;gap:1.25rem;margin-bottom:1.5rem}
+.profile-flag{font-size:48px;line-height:1}
+.profile-info{flex:1}
+.profile-name{font-size:22px;font-weight:600;color:var(--text);margin-bottom:4px}
+.profile-coach{font-size:13px;color:var(--text2);margin-bottom:8px}
+.form-dots{display:flex;gap:5px}
+.fdot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:var(--mono)}
+.fdot-w{background:var(--green-dim);color:var(--green)}
+.fdot-d{background:var(--amber-dim);color:var(--amber)}
+.fdot-l{background:var(--red-dim);color:var(--red)}
+.profile-odds{text-align:right}
+.profile-pct{font-family:var(--mono);font-size:28px;font-weight:500}
+.profile-pct-lbl{font-size:11px;color:var(--text3);margin-top:2px}
+.profile-chg{font-family:var(--mono);font-size:13px;margin-top:4px}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.25rem}
+.stat-block{background:var(--bg3);border-radius:var(--radius);padding:10px 12px}
+.stat-block-label{font-size:11px;color:var(--text3);margin-bottom:6px;font-family:var(--mono)}
+.stat-block-val{font-family:var(--mono);font-size:18px;font-weight:500;color:var(--text);margin-bottom:4px}
+.stat-bar-bg{height:3px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.stat-bar-f{height:3px;border-radius:2px}
+.intel-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem}
+.intel-item{background:var(--bg3);border-radius:var(--radius);padding:10px 12px}
+.intel-lbl{font-size:11px;color:var(--text3);margin-bottom:4px}
+.intel-val{font-size:13px;color:var(--text);line-height:1.4}
+.intel-news{background:var(--bg3);border-left:2px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;padding:10px 14px;font-size:13px;color:var(--text2);line-height:1.6;margin-top:10px}
+.ai-analyze-btn{margin-top:1.25rem;width:100%;padding:10px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:13px;cursor:pointer;font-family:var(--sans);display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s}
+.ai-analyze-btn:hover{color:var(--accent);border-color:var(--green);background:var(--green-dim)}
+.ai-output-box{background:var(--bg3);border-radius:var(--radius);padding:14px;font-size:13px;color:var(--text2);line-height:1.7;min-height:80px;margin-top:12px}
+.ai-output-box strong{color:var(--text)}
+.ai-thinking{color:var(--text3);font-style:italic;display:flex;align-items:center;gap:8px}
+.ai-thinking::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:blink 1s infinite}
+
+/* ── SIGNALS ─────────────────────────────────────────── */
+.signal-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px}
+.signal-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.signal-team{font-size:14px;font-weight:500;color:var(--text)}
+.signal-conf{font-family:var(--mono);font-size:11px;color:var(--text3);margin-left:auto}
+.signal-reason{font-size:12px;color:var(--text2);line-height:1.5}
+.signal-bar-wrap{height:2px;background:rgba(255,255,255,.06);border-radius:1px;overflow:hidden;margin-top:8px}
+.signal-bar-f{height:2px;border-radius:1px}
+.whale-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.whale-item:last-child{border-bottom:none}
+.disclaimer{margin-top:1.5rem;padding:10px 14px;background:var(--amber-dim);border-left:2px solid var(--amber);border-radius:0 var(--radius) var(--radius) 0;font-size:12px;color:var(--text2)}
+
+/* ── MATCHES / AI ────────────────────────────────────── */
+.match-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:1.5rem}
+.match-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px;cursor:pointer;transition:border-color .15s,background .15s}
+.match-card:hover{border-color:rgba(255,255,255,.2)}
+.match-card.selected{border-color:var(--green);background:var(--green-dim)}
+.mc-date{font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:8px}
+.mc-flags{font-size:22px;margin-bottom:4px}
+.mc-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:3px}
+.mc-meta{font-size:11px;color:var(--text3)}
+.analysis-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem}
+.analysis-probs{display:grid;grid-template-columns:1fr 80px 1fr;gap:8px;align-items:center;margin-bottom:1.25rem}
+.ap-team{text-align:center}
+.ap-flag{font-size:32px}
+.ap-pct{font-family:var(--mono);font-size:24px;font-weight:500}
+.ap-name{font-size:12px;color:var(--text2);margin-top:4px}
+.ap-draw{text-align:center}
+.ap-draw-lbl{font-size:11px;color:var(--text3)}
+.ap-draw-pct{font-family:var(--mono);font-size:16px;font-weight:500;color:var(--text2);margin-top:3px}
+.prob-strip{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-bottom:1.25rem}
+.generate-btn{width:100%;margin-top:1rem;padding:10px;border-radius:var(--radius);border:1px solid var(--green);background:var(--green-dim);color:var(--green);font-size:13px;cursor:pointer;font-family:var(--sans);font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s}
+.generate-btn:hover{background:rgba(57,224,122,.2)}
+.generate-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ── GROUPS ──────────────────────────────────────────── */
+.groups-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.group-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.group-header{background:var(--bg3);padding:8px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.group-label{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--text)}
+.group-pm-link{font-size:11px;color:var(--blue);text-decoration:none}
+.group-pm-link:hover{text-decoration:underline}
+.group-team-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border)}
+.group-team-row:last-child{border-bottom:none}
+.gt-flag{font-size:18px;width:24px;text-align:center}
+.gt-name{font-size:13px;color:var(--text);flex:1}
+.gt-bar-wrap{width:70px;height:3px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.gt-bar{height:3px;border-radius:2px}
+.gt-pct{font-family:var(--mono);font-size:12px;font-weight:500;width:36px;text-align:right}
+
+/* ── FEED ────────────────────────────────────────────── */
+.feed-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1.25rem}
+.feed-filter-btn{padding:4px 12px;border-radius:20px;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.feed-filter-btn:hover{color:var(--text)}
+.feed-filter-btn.active{color:var(--accent);border-color:var(--green);background:var(--green-dim)}
+.feed-item{padding:14px 0;border-bottom:1px solid var(--border);display:flex;gap:14px}
+.feed-item:last-child{border-bottom:none}
+.feed-src-col{flex-shrink:0;width:90px}
+.feed-source{font-size:11px;font-family:var(--mono);padding:2px 6px;border-radius:4px;background:var(--bg3);color:var(--text3);display:inline-block;margin-bottom:4px}
+.feed-cat{font-size:10px;padding:2px 6px;border-radius:4px;background:var(--blue-dim);color:var(--blue);display:inline-block}
+.feed-title{font-size:14px;color:var(--text);line-height:1.4;margin-bottom:5px;text-decoration:none;display:block}
+.feed-title:hover{color:var(--accent)}
+.feed-time{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.refresh-btn{margin-top:1.25rem;display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:13px;cursor:pointer;font-family:var(--sans);transition:all .15s}
+.refresh-btn:hover{color:var(--accent);border-color:var(--green)}
+
+/* ── BRACKET ─────────────────────────────────────────── */
+.bracket-wrap{overflow-x:auto;padding-bottom:1rem}
+.bracket{display:flex;gap:0;min-width:900px}
+.bracket-round{display:flex;flex-direction:column;flex:1}
+.bracket-round-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-align:center;padding:.5rem 0 .75rem;letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid var(--border);margin-bottom:.5rem}
+.bracket-slots{display:flex;flex-direction:column;flex:1;justify-content:space-around;gap:4px;padding:0 4px}
+.bracket-match{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;position:relative}
+.bracket-match.highlight{border-color:var(--amber)}
+.bracket-match.champion{border-color:var(--green);box-shadow:0 0 12px rgba(57,224,122,.2)}
+.bm-team{display:flex;align-items:center;gap:6px;padding:5px 8px;font-size:11px;color:var(--text2);border-bottom:1px solid var(--border)}
+.bm-team:last-child{border-bottom:none}
+.bm-team.winner{color:var(--text);font-weight:500;background:rgba(255,255,255,.03)}
+.bm-team.tbd{color:var(--text3);font-style:italic}
+.bm-flag{font-size:13px;width:18px;text-align:center}
+.bm-name{flex:1}
+.bm-odds{font-family:var(--mono);font-size:10px;margin-left:auto}
+.bracket-connector{width:16px;position:relative;flex-shrink:0}
+
+/* ── SCREENSHOT MODE ─────────────────────────────────── */
+.screenshot-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--radius);border:1px solid var(--purple);background:var(--purple-dim);color:var(--purple);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all .15s;white-space:nowrap}
+.screenshot-btn:hover{background:rgba(167,139,250,.2)}
+
+/* screenshot card overlay */
+.shot-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+.shot-overlay.hidden{display:none}
+.shot-card{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;width:600px;max-width:100%;overflow:hidden;font-family:var(--sans)}
+.shot-header{background:var(--bg3);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+.shot-header-left{display:flex;align-items:center;gap:10px}
+.shot-logo{font-size:20px}
+.shot-title{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--text)}
+.shot-title span{color:var(--accent)}
+.shot-live{display:flex;align-items:center;gap:5px}
+.shot-live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+.shot-live-lbl{font-family:var(--mono);font-size:10px;color:var(--green);letter-spacing:1px}
+.shot-body{padding:16px 20px}
+.shot-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)}
+.shot-row:last-child{border-bottom:none}
+.shot-rank{font-family:var(--mono);font-size:11px;color:var(--text3);width:20px}
+.shot-flag{font-size:18px;width:24px;text-align:center}
+.shot-name{font-size:13px;font-weight:500;color:var(--text);width:72px}
+.shot-bar-wrap{flex:1;height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.shot-bar{height:4px;border-radius:2px}
+.shot-pct{font-family:var(--mono);font-size:13px;font-weight:500;width:44px;text-align:right}
+.shot-chg{font-family:var(--mono);font-size:11px;width:44px;text-align:right}
+.shot-sig{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px}
+.shot-footer{padding:10px 20px;background:var(--bg3);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.shot-footer-l{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.shot-footer-r{font-size:10px;color:var(--text3)}
+.shot-actions{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.shot-close{background:none;border:1px solid var(--border2);color:var(--text2);font-size:12px;padding:6px 14px;border-radius:var(--radius);cursor:pointer;font-family:var(--sans)}
+.shot-close:hover{color:var(--text)}
+.shot-copy{background:var(--green-dim);border:1px solid var(--green);color:var(--green);font-size:12px;padding:6px 14px;border-radius:var(--radius);cursor:pointer;font-family:var(--sans)}
+.shot-copy:hover{background:rgba(57,224,122,.2)}
+
+/* ── MISC UTILS ──────────────────────────────────────── */
+.section-actions{display:flex;gap:8px;margin-left:auto}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+::selection{background:var(--green-dim);color:var(--green)}
+
+@media(max-width:768px){
+  :root{--sidebar-w:0px}
+  .sidebar{display:none}
+  .main{margin-left:0;padding:1rem 1.25rem}
+  .two-col{grid-template-columns:1fr}
+  .match-row{grid-template-columns:1fr;gap:4px}
+  .intel-grid{grid-template-columns:1fr}
+  .stats-row{grid-template-columns:1fr 1fr}
+  .bracket{min-width:700px}
+}
+</style>
+</head>
+<body>
+<!-- Sidebar nav -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <span class="logo-icon">⚽</span>
+    <span class="logo-text">WC<span class="logo-accent">2026</span></span>
+  </div>
+  <div class="live-indicator">
+    <span class="live-dot"></span>
+    <span class="live-label">LIVE</span>
+  </div>
+  <ul class="nav-list">
+    <li><a class="nav-link active" data-section="overview">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>总览
+    </a></li>
+    <li><a class="nav-link" data-section="odds">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>夺冠赔率
+    </a></li>
+    <li><a class="nav-link" data-section="bracket">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M6 3v18M18 3v18M6 12h12M6 6h3M6 18h3M15 6h3M15 18h3"/></svg>淘汰赛
+    </a></li>
+    <li><a class="nav-link" data-section="groups">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>小组赛
+    </a></li>
+    <li><a class="nav-link" data-section="intel">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>球队情报
+    </a></li>
+    <li><a class="nav-link" data-section="signals">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>交易信号
+    </a></li>
+    <li><a class="nav-link" data-section="matches">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>赛程分析
+    </a></li>
+    <li><a class="nav-link" data-section="feed">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1" fill="currentColor"/></svg>资讯流
+    </a></li>
+  </ul>
+  <a href="https://polymarket.com/event/world-cup-winner" target="_blank" class="pm-sidebar-btn">
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Polymarket
+  </a>
+</nav>
+
+<!-- Screenshot overlay -->
+<div class="shot-overlay hidden" id="shot-overlay" onclick="closeShotIfBg(event)">
+  <div>
+    <div class="shot-card" id="shot-card">
+      <div class="shot-header">
+        <div class="shot-header-left">
+          <span class="shot-logo">⚽</span>
+          <span class="shot-title">WC<span>2026</span> Monitor</span>
+        </div>
+        <div class="shot-live">
+          <span class="shot-live-dot"></span>
+          <span class="shot-live-lbl">LIVE</span>
+        </div>
+      </div>
+      <div class="shot-body" id="shot-body"></div>
+      <div class="shot-footer">
+        <span class="shot-footer-l" id="shot-ts"></span>
+        <span class="shot-footer-r">polymarket.com · wc2026monitor.app</span>
+      </div>
+    </div>
+    <div class="shot-actions">
+      <button class="shot-close" onclick="closeShot()">关闭</button>
+      <button class="shot-copy" onclick="copyShot()">复制文本 · 发推特</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main content -->
+<main class="main">
+
+  <!-- ── OVERVIEW ────────────────────────────────────── -->
+  <section id="overview" class="section active">
+    <div class="section-header">
+      <h1 class="section-title">总览</h1>
+      <span class="section-meta">2026年6月11日 · 北美世界杯 · 48支球队</span>
+      <div class="section-actions">
+        <button class="screenshot-btn" onclick="openShot('odds')">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          截图 · 发推特
+        </button>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">冠军热门</div><div class="kpi-value">🇪🇸 西班牙</div><div class="kpi-sub accent-green">16.0% · Polymarket</div></div>
+      <div class="kpi-card"><div class="kpi-label">并列热门</div><div class="kpi-value">🇫🇷 法国</div><div class="kpi-sub accent-green">16.0% · +1.8% 24h</div></div>
+      <div class="kpi-card"><div class="kpi-label">总交易量</div><div class="kpi-value mono">$1.84B</div><div class="kpi-sub">Polymarket 主市场</div></div>
+      <div class="kpi-card"><div class="kpi-label">今日开幕赛</div><div class="kpi-value">🇲🇽 vs 🇿🇦</div><div class="kpi-sub">03:00 JST · Azteca</div></div>
+      <div class="kpi-card"><div class="kpi-label">欧洲夺冠概率</div><div class="kpi-value mono accent-green">71%</div><div class="kpi-sub">市场整体看欧洲</div></div>
+      <div class="kpi-card"><div class="kpi-label">最强买入信号</div><div class="kpi-value">🇫🇷 法国</div><div class="kpi-sub accent-amber">置信度 82%</div></div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="widget-label">夺冠概率 TOP 10</div>
+        <div id="overview-odds"></div>
+      </div>
+      <div>
+        <div class="widget-label">24h 赔率异动</div>
+        <div id="overview-movers"></div>
+        <div class="widget-label" style="margin-top:1.5rem">市场情绪</div>
+        <div class="sentiment-grid">
+          <div class="sentiment-item"><div class="sentiment-val accent-green">71%</div><div class="sentiment-lbl">欧洲夺冠概率</div></div>
+          <div class="sentiment-item"><div class="sentiment-val accent-amber">82%</div><div class="sentiment-lbl">法国买入置信度</div></div>
+          <div class="sentiment-item"><div class="sentiment-val accent-red">↓</div><div class="sentiment-lbl">巴西被净卖出</div></div>
+          <div class="sentiment-item"><div class="sentiment-val accent-green">5↑</div><div class="sentiment-lbl">买入信号球队</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="widget-label" style="margin-top:2rem">今日 &amp; 近期赛程</div>
+    <div id="overview-matches"></div>
+  </section>
+
+  <!-- ── ODDS ────────────────────────────────────────── -->
+  <section id="odds" class="section">
+    <div class="section-header">
+      <h1 class="section-title">夺冠赔率</h1>
+      <span class="section-meta">全部48队 · Polymarket 实时</span>
+      <div class="section-actions">
+        <button class="screenshot-btn" onclick="openShot('odds')">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          截图 · 发推特
+        </button>
+      </div>
+    </div>
+    <div id="odds-conf-filters" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1.25rem"></div>
+    <div id="odds-full"></div>
+    <div class="table-footer">数据来源 <a href="https://polymarket.com/event/world-cup-winner" target="_blank" class="link">Polymarket →</a> · 价格代表市场隐含概率 · 非投资建议</div>
+  </section>
+
+  <!-- ── BRACKET ──────────────────────────────────────── -->
+  <section id="bracket" class="section">
+    <div class="section-header">
+      <h1 class="section-title">淘汰赛预测</h1>
+      <span class="section-meta">基于 Polymarket 赔率推算 · 非官方结果</span>
+      <div class="section-actions">
+        <button class="screenshot-btn" onclick="openShot('bracket')">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          截图 · 发推特
+        </button>
+      </div>
+    </div>
+    <div id="bracket-render"></div>
+  </section>
+
+  <!-- ── GROUPS ───────────────────────────────────────── -->
+  <section id="groups" class="section">
+    <div class="section-header">
+      <h1 class="section-title">小组赛</h1>
+      <span class="section-meta">12组 · 48队 · 小组出线赔率</span>
+      <div class="section-actions">
+        <button class="screenshot-btn" onclick="openShot('groups')">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          截图 · 发推特
+        </button>
+      </div>
+    </div>
+    <div class="groups-grid" id="groups-grid"></div>
+  </section>
+
+  <!-- ── INTEL ────────────────────────────────────────── -->
+  <section id="intel" class="section">
+    <div class="section-header">
+      <h1 class="section-title">球队情报</h1>
+      <span class="section-meta">场外动态 · 伤病 · 能力评估</span>
+    </div>
+    <div class="team-selector" id="team-selector"></div>
+    <div id="team-profile"></div>
+  </section>
+
+  <!-- ── SIGNALS ──────────────────────────────────────── -->
+  <section id="signals" class="section">
+    <div class="section-header">
+      <h1 class="section-title">交易信号</h1>
+      <span class="section-meta">Polymarket 异常成交量 · 赔率漂移 · 情绪</span>
+      <div class="section-actions">
+        <button class="screenshot-btn" onclick="openShot('signals')">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          截图 · 发推特
+        </button>
+      </div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="widget-label">买卖信号</div>
+        <div id="signal-list"></div>
+      </div>
+      <div>
+        <div class="widget-label">赔率异动榜</div>
+        <div id="movers-full"></div>
+        <div class="widget-label" style="margin-top:1.5rem">大户持仓</div>
+        <div id="whale-list"></div>
+      </div>
+    </div>
+    <div class="disclaimer">⚠ 信号基于公开市场数据推断，仅供参考，不构成投资建议。Polymarket 为预测市场平台。</div>
+  </section>
+
+  <!-- ── MATCHES ──────────────────────────────────────── -->
+  <section id="matches" class="section">
+    <div class="section-header">
+      <h1 class="section-title">赛程 · AI 分析</h1>
+      <span class="section-meta">选择比赛 → 获取深度分析</span>
+    </div>
+    <div class="match-grid" id="match-grid"></div>
+    <div id="match-analysis-box"></div>
+  </section>
+
+  <!-- ── FEED ─────────────────────────────────────────── -->
+  <section id="feed" class="section">
+    <div class="section-header">
+      <h1 class="section-title">资讯流</h1>
+      <span class="section-meta">ESPN · BBC · L'Equipe · Polymarket · FIFA · Reuters</span>
+    </div>
+    <div class="feed-filters" id="feed-filters"></div>
+    <div class="feed-list" id="feed-list"></div>
+    <button class="refresh-btn" onclick="window.open('https://www.google.com/search?q=2026+FIFA+World+Cup+news+today','_blank')">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+      搜索最新资讯
+    </button>
+  </section>
+
+</main>
+<script>
+// ── 48 TEAMS ──────────────────────────────────────────────────────────────────
+const TEAMS = [
+  // Top contenders
+  {name:'西班牙',  flag:'🇪🇸', pct:16.0, chg:'+0.3', sig:'hold', color:'#5b9cf6', conf:'欧洲'},
+  {name:'法国',    flag:'🇫🇷', pct:16.0, chg:'+1.8', sig:'buy',  color:'#39e07a', conf:'欧洲'},
+  {name:'英格兰',  flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿', pct:11.0, chg:'-0.5', sig:'sell', color:'#ff4d4d', conf:'欧洲'},
+  {name:'葡萄牙',  flag:'🇵🇹', pct:10.0, chg:'+0.2', sig:'hold', color:'#5b9cf6', conf:'欧洲'},
+  {name:'巴西',    flag:'🇧🇷', pct:9.0,  chg:'-0.8', sig:'sell', color:'#ff4d4d', conf:'南美'},
+  {name:'阿根廷',  flag:'🇦🇷', pct:8.0,  chg:'+0.1', sig:'hold', color:'#f5a623', conf:'南美'},
+  {name:'德国',    flag:'🇩🇪', pct:5.0,  chg:'+0.4', sig:'buy',  color:'#39e07a', conf:'欧洲'},
+  {name:'荷兰',    flag:'🇳🇱', pct:4.0,  chg:'-0.2', sig:'hold', color:'#f5a623', conf:'欧洲'},
+  {name:'挪威',    flag:'🇳🇴', pct:3.0,  chg:'+0.6', sig:'buy',  color:'#39e07a', conf:'欧洲'},
+  {name:'日本',    flag:'🇯🇵', pct:2.0,  chg:'+0.3', sig:'buy',  color:'#39e07a', conf:'亚洲'},
+  {name:'哥伦比亚',flag:'🇨🇴', pct:2.0,  chg:'+0.1', sig:'hold', color:'#f5a623', conf:'南美'},
+  {name:'比利时',  flag:'🇧🇪', pct:2.0,  chg:'-0.3', sig:'sell', color:'#ff4d4d', conf:'欧洲'},
+  {name:'摩洛哥',  flag:'🇲🇦', pct:1.5,  chg:'+0.1', sig:'buy',  color:'#39e07a', conf:'非洲'},
+  {name:'美国',    flag:'🇺🇸', pct:1.4,  chg:'+0.2', sig:'hold', color:'#f5a623', conf:'北美'},
+  {name:'乌拉圭',  flag:'🇺🇾', pct:1.3,  chg:'-0.1', sig:'hold', color:'#f5a623', conf:'南美'},
+  {name:'克罗地亚',flag:'🇭🇷', pct:1.2,  chg:'+0.0', sig:'hold', color:'#f5a623', conf:'欧洲'},
+  {name:'墨西哥',  flag:'🇲🇽', pct:1.1,  chg:'-0.2', sig:'sell', color:'#ff4d4d', conf:'北美'},
+  {name:'瑞士',    flag:'🇨🇭', pct:1.0,  chg:'+0.1', sig:'hold', color:'#f5a623', conf:'欧洲'},
+  {name:'塞内加尔',flag:'🇸🇳', pct:0.8,  chg:'+0.1', sig:'hold', color:'#f5a623', conf:'非洲'},
+  {name:'奥地利',  flag:'🇦🇹', pct:0.7,  chg:'+0.0', sig:'hold', color:'#f5a623', conf:'欧洲'},
+  {name:'韩国',    flag:'🇰🇷', pct:0.7,  chg:'+0.1', sig:'hold', color:'#f5a623', conf:'亚洲'},
+  {name:'土耳其',  flag:'🇹🇷', pct:0.6,  chg:'+0.0', sig:'hold', color:'#f5a623', conf:'欧洲'},
+  {name:'澳大利亚',flag:'🇦🇺', pct:0.5,  chg:'-0.1', sig:'hold', color:'#f5a623', conf:'亚洲'},
+  {name:'加拿大',  flag:'🇨🇦', pct:0.5,  chg:'+0.1', sig:'hold', color:'#f5a623', conf:'北美'},
+  {name:'塞尔维亚',flag:'🇷🇸', pct:0.4,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'欧洲'},
+  {name:'捷克',    flag:'🇨🇿', pct:0.4,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'欧洲'},
+  {name:'波兰',    flag:'🇵🇱', pct:0.3,  chg:'-0.1', sig:'hold', color:'#565b6b', conf:'欧洲'},
+  {name:'厄瓜多尔',flag:'🇪🇨', pct:0.3,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'南美'},
+  {name:'科特迪瓦',flag:'🇨🇮', pct:0.3,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'埃及',    flag:'🇪🇬', pct:0.2,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'波黑',    flag:'🇧🇦', pct:0.2,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'欧洲'},
+  {name:'智利',    flag:'🇨🇱', pct:0.2,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'南美'},
+  {name:'巴拉圭',  flag:'🇵🇾', pct:0.2,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'南美'},
+  {name:'伊朗',    flag:'🇮🇷', pct:0.15, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'亚洲'},
+  {name:'突尼斯',  flag:'🇹🇳', pct:0.1,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'阿尔巴尼亚',flag:'🇦🇱',pct:0.1, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'欧洲'},
+  {name:'秘鲁',    flag:'🇵🇪', pct:0.1,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'南美'},
+  {name:'新西兰',  flag:'🇳🇿', pct:0.1,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'大洋洲'},
+  {name:'格鲁吉亚',flag:'🇬🇪', pct:0.1,  chg:'+0.0', sig:'hold', color:'#565b6b', conf:'欧洲'},
+  {name:'哥斯达黎加',flag:'🇨🇷',pct:0.1, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'北美'},
+  {name:'洪都拉斯',flag:'🇭🇳', pct:0.05, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'北美'},
+  {name:'阿尔及利亚',flag:'🇩🇿',pct:0.05,chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'约旦',    flag:'🇯🇴', pct:0.05, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'亚洲'},
+  {name:'伊拉克',  flag:'🇮🇶', pct:0.05, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'亚洲'},
+  {name:'肯尼亚',  flag:'🇰🇪', pct:0.05, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'南非',    flag:'🇿🇦', pct:0.05, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'佛得角',  flag:'🇨🇻', pct:0.04, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'非洲'},
+  {name:'巴林',    flag:'🇧🇭', pct:0.03, chg:'+0.0', sig:'hold', color:'#565b6b', conf:'亚洲'},
+];
+
+// ── TEAM INTEL (key 10 teams) ─────────────────────────────────────────────────
+const INTEL = {
+  '西班牙':{coach:'Luis de la Fuente',style:'控球·高位压迫·Tiki-Taka 2.0',form:['W','W','D','W','W'],attack:87,defense:85,midfield:90,injury:'无重大伤病',keyPlayer:'拉明·亚马尔 🇪🇸',pmGroup:'H组',edge:'中场统治力超强，亚马尔+法比安·鲁伊斯+佩德里构成史上最强中轴之一',news:'亚马尔赛前训练状态出色，独自完成多次过人突破演练。佩德里踝伤5月底完全康复。主帅德拉富恩特证实首战强力阵容无需轮换。技术委员会将西班牙列为本届战术执行力最高球队。'},
+  '法国':{coach:'Didier Deschamps',style:'防守反击·锋线碾压·大赛经验丰富',form:['W','W','W','D','W'],attack:95,defense:80,midfield:82,injury:'姆巴佩脚踝轻微不适（已恢复）',keyPlayer:'姆巴佩 🇫🇷',pmGroup:'I组',edge:'锋线火力冠绝全场：姆巴佩+登贝莱+科洛-穆阿尼三叉戟',news:'姆巴佩伤情比外界预想轻微，已全程参与最新合练。登贝莱表示"全队士气极高"。赔率24h内异常上涨1.8%，被视为最大聪明钱流入方向。'},
+  '英格兰':{coach:'Gareth Southgate',style:'实用主义·防守稳固·快速反击',form:['W','D','W','W','D'],attack:80,defense:84,midfield:81,injury:'无重大伤病',keyPlayer:'贝林厄姆 🏴󠁧󠁢󠁥󠁮󠁧󠁿',pmGroup:'E组',edge:'后防线极为稳固；贝林厄姆创造力是最大不确定因素',news:'贝林厄姆接受采访称"没有比这更想赢的比赛了"。英格兰预选赛丢球数联赛区最少。但历史大赛表现被市场视为最大风险溢价来源。'},
+  '葡萄牙':{coach:'Roberto Martínez',style:'进攻足球·C罗领衔·技术为主',form:['W','W','W','D','W'],attack:91,defense:76,midfield:83,injury:'C罗体能需管理',keyPlayer:'C·罗纳尔多 🇵🇹',pmGroup:'K组',edge:'C罗告别赛激励加持；费利克斯和B·席尔瓦提供锋线厚度',news:'C罗公开表示本届是最后一届，葡萄牙全队士气高涨。主帅马丁内斯表示将合理使用C罗体能，避免小组赛过度消耗。K组被认为是最轻松的签位之一。'},
+  '巴西':{coach:'Dorival Junior',style:'快速推进·边路技术·三后卫变阵',form:['W','W','W','W','D'],attack:88,defense:78,midfield:84,injury:'⚠️ 维尼修斯脚踝状况密切观察',keyPlayer:'维尼修斯 🇧🇷',pmGroup:'C组',edge:'速度最快的锋线组合，边路突破能力极强',news:'维尼修斯5日训练出现踝关节不适，随队医团队评估为轻度扭伤暂列观察状态。赔率24h内下滑0.8%，市场已部分定价该风险。南美区预选赛第一出线。'},
+  '阿根廷':{coach:'Lionel Scaloni',style:'整体均衡·梅西核心·强硬防守',form:['W','D','W','W','W'],attack:89,defense:82,midfield:85,injury:'无重大伤病',keyPlayer:'莱昂内尔·梅西 🇦🇷',pmGroup:'J组',edge:'梅西告别赛加持，全队凝聚力史上最强',news:'梅西公开表示本届为职业生涯最后一届，引爆全球情绪。队内消息训练强度比上届更高，斯卡洛尼准备多套战术预案。J组签位轻松。'},
+  '德国':{coach:'Julian Nagelsmann',style:'高位压迫·快速直接·3-4-3',form:['W','W','D','W','W'],attack:82,defense:79,midfield:85,injury:'无',keyPlayer:'穆西亚拉 🇩🇪',pmGroup:'L组',edge:'新主帅革命性战术转型，穆西亚拉成为核心创造点',news:'德国彻底放弃4-2-3-1，改打3-4-3高位逼抢。穆西亚拉近赛季拜仁22球+11助，状态登峰造极。Polymarket赔率5%被多位分析师认为存在价值。'},
+  '日本':{coach:'Hajime Moriyasu',style:'高压逼抢·快速转换·整体纪律',form:['W','W','D','W','L'],attack:74,defense:76,midfield:79,injury:'无',keyPlayer:'三苫薫 🇯🇵',pmGroup:'F组',edge:'体能充沛，高压令欧洲强队不适；2022击败德国/西班牙经验',news:'三苫薫："我们目标是四强，不是出线。"久保建英近5场联赛8球。F组面对荷兰，Polymarket定价27%，被视为本届最值得关注的黑马。'},
+  '摩洛哥':{coach:'Walid Regragui',style:'防守反击·整体纪律·高压',form:['W','D','W','W','W'],attack:72,defense:83,midfield:75,injury:'无',keyPlayer:'哈基米 🇲🇦',pmGroup:'C组',edge:'2022半决赛惊世黑马；防守体系成熟，哈基米右路攻击极具威胁',news:'摩洛哥被视为本届非洲最强球队。C组面对巴西，赔率21%超乎预期。主帅雷格拉吉誓言复制2022年神话。'},
+  '挪威':{coach:'Ståle Solbakken',style:'强力冲击·高中锋·直接足球',form:['W','W','W','D','W'],attack:85,defense:72,midfield:73,injury:'无',keyPlayer:'厄林·哈兰德 🇳🇴',pmGroup:'I组',edge:'哈兰德是本届进球能力最强的个人，若他爆发挪威有能力走远',news:'哈兰德本赛季英超37球，状态史诗级。挪威预选赛全胜出线。但I组面对法国，出线之路不易。Polymarket仅3%赔率被多人认为严重低估。'},
+};
+
+// ── SIGNALS ───────────────────────────────────────────────────────────────────
+const SIGNALS = [
+  {team:'🇫🇷 法国',  action:'buy',  conf:82, reason:'24h内大额买单涌入，赔率从14.2%升至16%，异常成交量+340%，被识别为聪明钱主动建仓。'},
+  {team:'🇩🇪 德国',  action:'buy',  conf:71, reason:'社媒情绪大幅转正，穆西亚拉状态史诗；模型认为市场低估其淘汰赛能力，现价5%存在价值。'},
+  {team:'🇳🇴 挪威',  action:'buy',  conf:68, reason:'哈兰德训练视频状态极佳；挪威3%赔率与实力不符，预选赛全胜被市场持续忽视。'},
+  {team:'🇯🇵 日本',  action:'buy',  conf:65, reason:'F组荷兰伤情报告引发波动；日本对阵欧洲强队历史胜率持续上升，2%明显低估。'},
+  {team:'🇲🇦 摩洛哥',action:'buy',  conf:60, reason:'2022年黑马基因依然存在；C组赔率21%，若巴西维尼修斯缺阵，摩洛哥出线概率大幅上升。'},
+  {team:'🇧🇷 巴西',  action:'sell', conf:60, reason:'维尼修斯伤情不明；历史规律显示卫冕冠军后届次巴西均早退出，9%定价偏高。'},
+  {team:'🏴󠁧󠁢󠁥󠁮󠁧󠁿 英格兰',action:'sell',conf:58,reason:'英格兰11%赔率含大量情感溢价；历届大赛均低于预期，建议缩仓。'},
+];
+
+const MOVERS = [
+  {team:'🇫🇷 法国',   from:14.2, to:16.0, dir:'up'},
+  {team:'🇩🇪 德国',   from:4.3,  to:5.1,  dir:'up'},
+  {team:'🇳🇴 挪威',   from:2.4,  to:3.0,  dir:'up'},
+  {team:'🇲🇦 摩洛哥', from:1.2,  to:1.5,  dir:'up'},
+  {team:'🇯🇵 日本',   from:1.7,  to:2.0,  dir:'up'},
+  {team:'🇦🇷 阿根廷', from:7.8,  to:8.0,  dir:'up'},
+  {team:'🇧🇷 巴西',   from:9.8,  to:9.0,  dir:'dn'},
+  {team:'🏴󠁧󠁢󠁥󠁮󠁧󠁿 英格兰',from:11.8,to:11.0,dir:'dn'},
+  {team:'🇲🇽 墨西哥', from:1.3,  to:1.1,  dir:'dn'},
+];
+
+const WHALES = [
+  {team:'🇫🇷 法国',   pos:'$2.1M 多头', note:'最大持仓集中'},
+  {team:'🇪🇸 西班牙', pos:'$1.8M 多头', note:'持仓稳定无新增'},
+  {team:'🇧🇷 巴西',   pos:'$420K 空头', note:'近48h新建空仓'},
+  {team:'🏴󠁧󠁢󠁥󠁮󠁧󠁿 英格兰',pos:'$310K 空头',note:'情绪修正'},
+];
+
+// ── 12 GROUPS (all 48 teams) ──────────────────────────────────────────────────
+const GROUPS = [
+  {id:'A',teams:[{name:'墨西哥',flag:'🇲🇽',pct:56},{name:'韩国',flag:'🇰🇷',pct:22},{name:'捷克',flag:'🇨🇿',pct:13},{name:'南非',flag:'🇿🇦',pct:9}]},
+  {id:'B',teams:[{name:'瑞士',flag:'🇨🇭',pct:56},{name:'加拿大',flag:'🇨🇦',pct:31},{name:'波黑',flag:'🇧🇦',pct:8},{name:'洪都拉斯',flag:'🇭🇳',pct:5}]},
+  {id:'C',teams:[{name:'巴西',flag:'🇧🇷',pct:72},{name:'摩洛哥',flag:'🇲🇦',pct:21},{name:'克罗地亚',flag:'🇭🇷',pct:5},{name:'厄瓜多尔',flag:'🇪🇨',pct:2}]},
+  {id:'D',teams:[{name:'美国',flag:'🇺🇸',pct:39},{name:'土耳其',flag:'🇹🇷',pct:35},{name:'澳大利亚',flag:'🇦🇺',pct:15},{name:'巴拉圭',flag:'🇵🇾',pct:11}]},
+  {id:'E',teams:[{name:'英格兰',flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',pct:65},{name:'塞内加尔',flag:'🇸🇳',pct:20},{name:'突尼斯',flag:'🇹🇳',pct:9},{name:'阿尔巴尼亚',flag:'🇦🇱',pct:6}]},
+  {id:'F',teams:[{name:'荷兰',flag:'🇳🇱',pct:54},{name:'日本',flag:'🇯🇵',pct:27},{name:'科特迪瓦',flag:'🇨🇮',pct:12},{name:'秘鲁',flag:'🇵🇪',pct:7}]},
+  {id:'G',teams:[{name:'比利时',flag:'🇧🇪',pct:52},{name:'埃及',flag:'🇪🇬',pct:25},{name:'伊朗',flag:'🇮🇷',pct:14},{name:'新西兰',flag:'🇳🇿',pct:9}]},
+  {id:'H',teams:[{name:'西班牙',flag:'🇪🇸',pct:66},{name:'乌拉圭',flag:'🇺🇾',pct:20},{name:'佛得角',flag:'🇨🇻',pct:9},{name:'沙特',flag:'🇸🇦',pct:5}]},
+  {id:'I',teams:[{name:'法国',flag:'🇫🇷',pct:65},{name:'挪威',flag:'🇳🇴',pct:25},{name:'塞内加尔',flag:'🇸🇳',pct:7},{name:'伊拉克',flag:'🇮🇶',pct:3}]},
+  {id:'J',teams:[{name:'阿根廷',flag:'🇦🇷',pct:73},{name:'奥地利',flag:'🇦🇹',pct:16},{name:'阿尔及利亚',flag:'🇩🇿',pct:8},{name:'约旦',flag:'🇯🇴',pct:3}]},
+  {id:'K',teams:[{name:'葡萄牙',flag:'🇵🇹',pct:67},{name:'哥伦比亚',flag:'🇨🇴',pct:22},{name:'肯尼亚',flag:'🇰🇪',pct:7},{name:'巴林',flag:'🇧🇭',pct:4}]},
+  {id:'L',teams:[{name:'德国',flag:'🇩🇪',pct:58},{name:'波兰',flag:'🇵🇱',pct:22},{name:'智利',flag:'🇨🇱',pct:12},{name:'格鲁吉亚',flag:'🇬🇪',pct:8}]},
+];
+
+// ── MATCHES ───────────────────────────────────────────────────────────────────
+const MATCHES = [
+  {id:'mex-rsa',home:{name:'墨西哥',flag:'🇲🇽'},away:{name:'南非',flag:'🇿🇦'},   date:'6月11日',group:'A',venue:'Azteca',   homeP:68,drawP:18,awayP:14},
+  {id:'kor-cze',home:{name:'韩国',  flag:'🇰🇷'},away:{name:'捷克',flag:'🇨🇿'},   date:'6月11日',group:'A',venue:'Akron',    homeP:42,drawP:24,awayP:34},
+  {id:'usa-par',home:{name:'美国',  flag:'🇺🇸'},away:{name:'巴拉圭',flag:'🇵🇾'}, date:'6月12日',group:'D',venue:'SoFi',     homeP:55,drawP:22,awayP:23},
+  {id:'can-bih',home:{name:'加拿大',flag:'🇨🇦'},away:{name:'波黑',flag:'🇧🇦'},   date:'6月12日',group:'B',venue:'BMO Field',homeP:52,drawP:26,awayP:22},
+  {id:'bra-cro',home:{name:'巴西',  flag:'🇧🇷'},away:{name:'克罗地亚',flag:'🇭🇷'},date:'6月13日',group:'C',venue:'Rose Bowl',homeP:62,drawP:21,awayP:17},
+  {id:'esp-cpv',home:{name:'西班牙',flag:'🇪🇸'},away:{name:'佛得角',flag:'🇨🇻'}, date:'6月15日',group:'H',venue:'Atlanta', homeP:88,drawP:8, awayP:4},
+  {id:'fra-ire',home:{name:'法国',  flag:'🇫🇷'},away:{name:'爱尔兰',flag:'🇮🇪'}, date:'6月17日',group:'I',venue:'Boston',  homeP:79,drawP:14,awayP:7},
+  {id:'arg-aut',home:{name:'阿根廷',flag:'🇦🇷'},away:{name:'奥地利',flag:'🇦🇹'}, date:'6月17日',group:'J',venue:'Dallas',  homeP:70,drawP:18,awayP:12},
+  {id:'ger-pol',home:{name:'德国',  flag:'🇩🇪'},away:{name:'波兰',flag:'🇵🇱'},   date:'6月18日',group:'L',venue:'Dallas',  homeP:65,drawP:20,awayP:15},
+  {id:'por-col',home:{name:'葡萄牙',flag:'🇵🇹'},away:{name:'哥伦比亚',flag:'🇨🇴'},date:'6月19日',group:'K',venue:'Miami',   homeP:58,drawP:22,awayP:20},
+];
+
+// ── BRACKET (Round of 32 → Final) ─────────────────────────────────────────────
+const BRACKET = {
+  r32: [
+    // Top half
+    [{home:{f:'🇪🇸',n:'西班牙'},away:{f:'?',n:'A2'},odds:[88,7,5]},{home:{f:'🇫🇷',n:'法国'},away:{f:'?',n:'B2'},odds:[79,13,8]}],
+    [{home:{f:'🇦🇷',n:'阿根廷'},away:{f:'?',n:'C2'},odds:[74,15,11]},{home:{f:'🇧🇷',n:'巴西'},away:{f:'?',n:'D2'},odds:[68,18,14]}],
+    [{home:{f:'🇵🇹',n:'葡萄牙'},away:{f:'?',n:'E2'},odds:[70,18,12]},{home:{f:'🇩🇪',n:'德国'},away:{f:'?',n:'F2'},odds:[62,22,16]}],
+    [{home:{f:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',n:'英格兰'},away:{f:'?',n:'G2'},odds:[68,18,14]},{home:{f:'🇳🇱',n:'荷兰'},away:{f:'?',n:'H2'},odds:[60,23,17]}],
+  ],
+  qf: [
+    {home:{f:'🇪🇸',n:'西班牙'},away:{f:'🇦🇷',n:'阿根廷'},odds:[52,24,24],hot:true},
+    {home:{f:'🇫🇷',n:'法国'},  away:{f:'🇧🇷',n:'巴西'},  odds:[50,25,25],hot:true},
+    {home:{f:'🇵🇹',n:'葡萄牙'},away:{f:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',n:'英格兰'},odds:[54,22,24]},
+    {home:{f:'🇩🇪',n:'德国'},  away:{f:'🇳🇱',n:'荷兰'},  odds:[52,24,24]},
+  ],
+  sf: [
+    {home:{f:'🇪🇸',n:'西班牙'},away:{f:'🇫🇷',n:'法国'},odds:[51,23,26],hot:true},
+    {home:{f:'🇵🇹',n:'葡萄牙'},away:{f:'🇩🇪',n:'德国'},odds:[52,22,26]},
+  ],
+  final: {home:{f:'🇪🇸',n:'西班牙'},away:{f:'🇫🇷',n:'法国'},odds:[51,23,26],hot:true},
+  champion: {f:'🇪🇸',n:'西班牙',pct:16},
+};
+
+// ── NEWS FEED ─────────────────────────────────────────────────────────────────
+const FEED = [
+  {src:'ESPN',      cat:'伤病',   title:'维尼修斯脚踝接受评估，巴西官方表态备战首场无问题',time:'1小时前', url:'https://www.espn.com'},
+  {src:'BBC Sport', cat:'战术',   title:'英格兰主帅公布首战首发：贝林厄姆领衔中场，卡尼踢尖锋',time:'2小时前', url:'https://www.bbc.co.uk/sport'},
+  {src:'The Athletic',cat:'情报', title:'西班牙队内消息：亚马尔和佩德里体测双双达满分标准',time:'3小时前', url:'https://theathletic.com'},
+  {src:'Polymarket',cat:'赔率',   title:'法国赔率48h从13.8%飙至16%，大额持仓集中度创历史记录',time:'4小时前', url:'https://polymarket.com/event/world-cup-winner'},
+  {src:'FIFA官网',  cat:'官方',   title:'2026世界杯48队全员报到，技术委员会发布各组战术分析报告',time:'5小时前', url:'https://www.fifa.com'},
+  {src:'Reuters',   cat:'场外',   title:'梅西确认本届为职业生涯最后一届，全球球迷情绪沸腾',time:'6小时前', url:'https://www.reuters.com'},
+  {src:'NHK Sport', cat:'日本',   title:'三苫薫：我们不惧荷兰，高压战术可以打乱任何对手部署',time:'7小时前', url:'https://www3.nhk.or.jp'},
+  {src:"L'Equipe",  cat:'法国',   title:'姆巴佩训练照曝光：脚踝完全恢复，预计首战首发左翼',time:'8小时前', url:'https://www.lequipe.fr'},
+  {src:'Marca',     cat:'西班牙', title:'西班牙5-0大胜热身赛，亚马尔独造4球令全场震惊',time:'10小时前',url:'https://www.marca.com'},
+  {src:'Goal.com',  cat:'数据',   title:'AI模型预测：西班牙夺冠概率18.3%，高于Polymarket市场定价',time:'12小时前',url:'https://www.goal.com'},
+  {src:'Kalshi',    cat:'赔率',   title:'Kalshi世界杯合约月交易量有望突破$1.47B，预测市场热度创新高',time:'14小时前',url:'https://kalshi.com'},
+  {src:'Guardian',  cat:'战术',   title:'德国战术革命：4-2-3-1弃用，改打3-4-3高位逼抢令对手措手不及',time:'18小时前',url:'https://www.theguardian.com'},
+  {src:'AS',        cat:'阿根廷', title:'梅西告别赛：阿根廷全队情绪高昂，队长训练表现令主帅满意',time:'20小时前',url:'https://as.com'},
+  {src:'Sky Sports', cat:'英格兰',title:'贝林厄姆剑指本届世界杯金球奖，英格兰寄予厚望',time:'22小时前',url:'https://www.skysports.com'},
+  {src:'UOL Esporte',cat:'巴西',  title:'巴西足协：维尼修斯状态无忧，将以最强阵容出战揭幕战',time:'1天前',  url:'https://www.uol.com.br'},
+];
+
+const FEED_CATS = ['全部','伤病','战术','赔率','情报','场外','数据','日本','官方','法国','西班牙'];
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+let currentSection = 'overview';
+let selectedTeam = '西班牙';
+let selectedMatch = null;
+let selectedFeedCat = '全部';
+let selectedOddsConf = '全部';
+
+document.querySelectorAll('.nav-link').forEach(link => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    switchSection(link.dataset.section);
+  });
+});
+
+function switchSection(sec) {
+  currentSection = sec;
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.section === sec));
+  document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === sec));
+}
+
+// ── OVERVIEW ──────────────────────────────────────────────────────────────────
+function renderOverview() {
+  // Top 10 odds
+  document.getElementById('overview-odds').innerHTML = TEAMS.slice(0, 10).map(t => `
+    <div class="odds-row">
+      <span class="odds-flag">${t.flag}</span>
+      <span class="odds-name">${t.name}</span>
+      <div class="odds-bar-wrap"><div class="odds-bar" style="width:${Math.min(t.pct * 5.5, 100)}%;background:${t.color}"></div></div>
+      <span class="odds-pct" style="color:${t.color}">${t.pct}%</span>
+      <span class="odds-chg ${t.chg.startsWith('+') ? 'chg-up' : parseFloat(t.chg) < 0 ? 'chg-dn' : 'chg-neu'}">${t.chg}%</span>
+      <span class="sig-badge sig-${t.sig}">${{buy:'买入',sell:'卖出',hold:'持有'}[t.sig]}</span>
+    </div>`).join('');
+
+  // Movers
+  document.getElementById('overview-movers').innerHTML = MOVERS.map(m => `
+    <div class="mover-row">
+      <span class="mover-team">${m.team}</span>
+      <span class="mover-from">${m.from}%</span>
+      <span class="mover-arrow">→</span>
+      <span class="mover-to" style="color:${m.dir==='up'?'var(--green)':'var(--red)'}">${m.to}%</span>
+      <span class="mover-delta ${m.dir==='up'?'chg-up':'chg-dn'}">${m.dir==='up'?'▲':'▼'}${Math.abs(m.to-m.from).toFixed(1)}%</span>
+    </div>`).join('');
+
+  // Upcoming matches
+  document.getElementById('overview-matches').innerHTML = MATCHES.slice(0,5).map(m => `
+    <div class="match-row">
+      <span class="match-date">${m.date}</span>
+      <div class="match-home"><span style="font-size:13px;color:var(--text2)">${m.home.name}</span><span style="font-size:18px">${m.home.flag}</span></div>
+      <span class="match-vs">vs</span>
+      <div class="match-away"><span style="font-size:18px">${m.away.flag}</span><span style="font-size:13px;color:var(--text2)">${m.away.name}</span></div>
+      <span class="match-venue">${m.group}组 · ${m.venue}</span>
+      <span class="match-prob">${m.homeP}–${m.drawP}–${m.awayP}</span>
+    </div>`).join('');
+}
+
+// ── ODDS (full 48) ────────────────────────────────────────────────────────────
+function renderOddsFilters() {
+  const confs = ['全部', ...new Set(TEAMS.map(t => t.conf))];
+  document.getElementById('odds-conf-filters').innerHTML = confs.map(c => `
+    <button class="feed-filter-btn ${selectedOddsConf===c?'active':''}" onclick="filterOdds('${c}')">${c}</button>`).join('');
+}
+
+function filterOdds(conf) {
+  selectedOddsConf = conf;
+  renderOddsFilters();
+  const list = conf === '全部' ? TEAMS : TEAMS.filter(t => t.conf === conf);
+  document.getElementById('odds-full').innerHTML = list.map((t, i) => `
+    <div class="odds-full-row">
+      <span class="odds-rank">${String(i+1).padStart(2,'0')}</span>
+      <span style="font-size:20px;width:28px;text-align:center">${t.flag}</span>
+      <span style="font-size:14px;font-weight:500;color:var(--text);width:76px">${t.name}</span>
+      <span style="font-size:11px;color:var(--text3);width:36px;font-family:var(--mono)">${t.conf}</span>
+      <div class="odds-full-bar-wrap"><div class="odds-full-bar" style="width:${Math.min(t.pct*5.5,100)}%;background:${t.color}"></div></div>
+      <span class="odds-full-pct" style="color:${t.color}">${t.pct}%</span>
+      <span class="odds-full-chg ${t.chg.startsWith('+')?'chg-up':parseFloat(t.chg)<0?'chg-dn':'chg-neu'}">${t.chg}%</span>
+      <span class="sig-badge sig-${t.sig}">${{buy:'买入',sell:'卖出',hold:'持有'}[t.sig]}</span>
+    </div>`).join('');
+}
+
+// ── BRACKET ───────────────────────────────────────────────────────────────────
+function renderBracket() {
+  const el = document.getElementById('bracket-render');
+  const roundNames = ['32强','8强','半决赛','决赛'];
+
+  // Champion card
+  const champ = BRACKET.champion;
+  const champHtml = `
+    <div style="text-align:center;margin-bottom:1.5rem;padding:1rem;background:var(--bg2);border:1px solid var(--green);border-radius:var(--radius-lg);box-shadow:0 0 20px rgba(57,224,122,.15)">
+      <div style="font-size:11px;font-family:var(--mono);color:var(--green);letter-spacing:1px;margin-bottom:8px">POLYMARKET 预测冠军</div>
+      <div style="font-size:40px">${champ.f}</div>
+      <div style="font-size:20px;font-weight:600;color:var(--text);margin:4px 0">${champ.n}</div>
+      <div style="font-family:var(--mono);font-size:18px;color:var(--green)">${champ.pct}%</div>
+    </div>`;
+
+  function matchHtml(m, size='normal') {
+    const isHot = m.hot;
+    const pad = size==='sm' ? '4px 8px' : '5px 8px';
+    return `<div class="bracket-match ${isHot?'highlight':''}" style="margin:3px 0">
+      <div class="bm-team winner" style="padding:${pad}">
+        <span class="bm-flag">${m.home.f}</span>
+        <span class="bm-name" style="font-size:${size==='sm'?'10px':'11px'}">${m.home.n}</span>
+        <span class="bm-odds" style="color:var(--blue)">${m.odds[0]}%</span>
+      </div>
+      <div class="bm-team" style="padding:${pad}">
+        <span class="bm-flag">${m.away.f}</span>
+        <span class="bm-name" style="font-size:${size==='sm'?'10px':'11px'}">${m.away.n}</span>
+        <span class="bm-odds" style="color:var(--amber)">${m.odds[2]}%</span>
+      </div>
+    </div>`;
+  }
+
+  // R32 condensed
+  const r32Html = BRACKET.r32.map(pair => `
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+      ${matchHtml(pair[0],'sm')}
+      ${matchHtml(pair[1],'sm')}
+    </div>`).join('');
+
+  const qfHtml = BRACKET.qf.map(m => matchHtml(m)).join('');
+  const sfHtml = BRACKET.sf.map(m => matchHtml(m)).join('');
+  const finalHtml = `<div class="bracket-match champion" style="margin:3px 0">
+    <div class="bm-team winner" style="padding:7px 10px">
+      <span class="bm-flag" style="font-size:16px">${BRACKET.final.home.f}</span>
+      <span class="bm-name" style="font-size:12px;font-weight:600">${BRACKET.final.home.n}</span>
+      <span class="bm-odds" style="color:var(--blue);font-size:11px">${BRACKET.final.odds[0]}%</span>
+    </div>
+    <div class="bm-team" style="padding:7px 10px">
+      <span class="bm-flag" style="font-size:16px">${BRACKET.final.away.f}</span>
+      <span class="bm-name" style="font-size:12px">${BRACKET.final.away.n}</span>
+      <span class="bm-odds" style="color:var(--amber);font-size:11px">${BRACKET.final.odds[2]}%</span>
+    </div>
+  </div>`;
+
+  el.innerHTML = champHtml + `
+  <div class="bracket-wrap">
+    <div class="bracket">
+      <div class="bracket-round" style="min-width:180px">
+        <div class="bracket-round-label">32强 (R32)</div>
+        <div class="bracket-slots">${r32Html}</div>
+      </div>
+      <div class="bracket-round" style="min-width:160px">
+        <div class="bracket-round-label">8强 (QF)</div>
+        <div class="bracket-slots">${qfHtml}</div>
+      </div>
+      <div class="bracket-round" style="min-width:160px">
+        <div class="bracket-round-label">半决赛 (SF)</div>
+        <div class="bracket-slots">${sfHtml}</div>
+      </div>
+      <div class="bracket-round" style="min-width:160px">
+        <div class="bracket-round-label">决赛 (Final)</div>
+        <div class="bracket-slots" style="justify-content:center">${finalHtml}</div>
+      </div>
+    </div>
+  </div>
+  <div class="table-footer">赔率来源 <a href="https://polymarket.com" target="_blank" class="link">Polymarket →</a> · 🔥 = 高热度对阵 · 预测非官方结果</div>`;
+}
+
+// ── GROUPS ────────────────────────────────────────────────────────────────────
+function renderGroups() {
+  const colors = ['var(--green)','var(--blue)','var(--amber)','var(--red)'];
+  document.getElementById('groups-grid').innerHTML = GROUPS.map(g => `
+    <div class="group-card">
+      <div class="group-header">
+        <span class="group-label">小组 ${g.id}</span>
+        <a href="https://polymarket.com" target="_blank" class="group-pm-link">PM ↗</a>
+      </div>
+      ${g.teams.map((t,i) => `
+        <div class="group-team-row">
+          <span class="gt-flag">${t.flag}</span>
+          <span class="gt-name">${t.name}</span>
+          <div class="gt-bar-wrap"><div class="gt-bar" style="width:${t.pct}%;background:${colors[i]}"></div></div>
+          <span class="gt-pct" style="color:${colors[i]}">${t.pct}%</span>
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+// ── INTEL ─────────────────────────────────────────────────────────────────────
+function renderTeamSelector() {
+  document.getElementById('team-selector').innerHTML = Object.keys(INTEL).map(name => {
+    const t = TEAMS.find(x => x.name===name) || {flag:'🏳'};
+    return `<button class="team-btn ${selectedTeam===name?'active':''}" onclick="showTeam('${name}')">${t.flag} ${name}</button>`;
+  }).join('');
+}
+
+function showTeam(name) {
+  selectedTeam = name;
+  renderTeamSelector();
+  const d = INTEL[name];
+  const t = TEAMS.find(x => x.name===name) || {pct:0,chg:'+0',color:'#888'};
+  const isUp = t.chg.startsWith('+');
+  document.getElementById('team-profile').innerHTML = `
+    <div class="profile-card">
+      <div class="profile-header">
+        <div class="profile-flag">${TEAMS.find(x=>x.name===name)?.flag||'🏳'}</div>
+        <div class="profile-info">
+          <div class="profile-name">${name}</div>
+          <div class="profile-coach">${d.coach} · ${d.style}</div>
+          <div class="form-dots">${d.form.map(r=>`<div class="fdot fdot-${r.toLowerCase()}">${r}</div>`).join('')}</div>
+        </div>
+        <div class="profile-odds">
+          <div class="profile-pct" style="color:${t.color}">${t.pct}%</div>
+          <div class="profile-pct-lbl">Polymarket 夺冠</div>
+          <div class="profile-chg ${isUp?'chg-up':'chg-dn'}">${t.chg}% 24h</div>
+        </div>
+      </div>
+      <div class="widget-label">能力评估</div>
+      <div class="stats-row">
+        ${[['攻击力',d.attack],['防守力',d.defense],['中场控制',d.midfield]].map(([lbl,val])=>`
+          <div class="stat-block">
+            <div class="stat-block-label">${lbl}</div>
+            <div class="stat-block-val" style="color:${t.color}">${val}</div>
+            <div class="stat-bar-bg"><div class="stat-bar-f" style="width:${val}%;background:${t.color}"></div></div>
+          </div>`).join('')}
+      </div>
+      <div class="widget-label">场外情报</div>
+      <div class="intel-grid">
+        <div class="intel-item"><div class="intel-lbl">核心球员</div><div class="intel-val">${d.keyPlayer}</div></div>
+        <div class="intel-item"><div class="intel-lbl">参赛小组</div><div class="intel-val">${d.pmGroup} · <a href="https://polymarket.com" target="_blank" style="color:var(--blue);text-decoration:none">Polymarket ↗</a></div></div>
+        <div class="intel-item" style="grid-column:span 2"><div class="intel-lbl">伤病状态</div><div class="intel-val" style="color:${d.injury.includes('⚠')?'var(--amber)':'var(--green)'}">${d.injury}</div></div>
+        <div class="intel-item" style="grid-column:span 2"><div class="intel-lbl">竞争优势</div><div class="intel-val">${d.edge}</div></div>
+      </div>
+      <div class="intel-news">${d.news}</div>
+      <button class="ai-analyze-btn" onclick="runTeamAI('${name}')">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        AI 深度分析：${name} 的夺冠路径
+      </button>
+      <div id="team-ai-box"></div>
+    </div>`;
+}
+
+function runTeamAI(name) {
+  const d = INTEL[name];
+  const t = TEAMS.find(x=>x.name===name)||{};
+  const box = document.getElementById('team-ai-box');
+  box.innerHTML = `<div class="ai-output-box"><span class="ai-thinking">正在分析 ${name} 的夺冠路径...</span></div>`;
+  callClaude(`你是专业足球战术分析师和预测市场专家。深度分析${name}在2026北美世界杯的夺冠前景。
+数据：主帅${d.coach}，风格${d.style}，近状${d.form.join('-')}，攻${d.attack}/防${d.defense}/中${d.midfield}，核心${d.keyPlayer}，伤病${d.injury}，Polymarket${t.pct}%（${t.chg}% 24h），优势${d.edge}。
+请分析：1)夺冠路径与障碍 2)战术优劣势 3)Polymarket赔率是否合理 4)关键场次预测。中文，专业，250字，分段。`, box);
+}
+
+// ── SIGNALS ───────────────────────────────────────────────────────────────────
+function renderSignals() {
+  document.getElementById('signal-list').innerHTML = SIGNALS.map(s => {
+    const color = {buy:'var(--green)',sell:'var(--red)',hold:'var(--amber)'}[s.action];
+    return `<div class="signal-card">
+      <div class="signal-header">
+        <span style="font-size:16px">${s.team.split(' ')[0]}</span>
+        <span class="signal-team">${s.team.split(' ').slice(1).join(' ')}</span>
+        <span class="sig-badge sig-${s.action}">${{buy:'📈 买入',sell:'📉 卖出',hold:'⏸ 持有'}[s.action]}</span>
+        <span class="signal-conf">置信度 ${s.conf}%</span>
+      </div>
+      <div class="signal-reason">${s.reason}</div>
+      <div class="signal-bar-wrap"><div class="signal-bar-f" style="width:${s.conf}%;background:${color}"></div></div>
+    </div>`;}).join('');
+
+  document.getElementById('movers-full').innerHTML = MOVERS.map(m => `
+    <div class="mover-row">
+      <span class="mover-team">${m.team}</span>
+      <span class="mover-from">${m.from}%</span>
+      <span class="mover-arrow">→</span>
+      <span class="mover-to" style="color:${m.dir==='up'?'var(--green)':'var(--red)'}">${m.to}%</span>
+      <span class="mover-delta ${m.dir==='up'?'chg-up':'chg-dn'}">${m.dir==='up'?'▲':'▼'}${Math.abs(m.to-m.from).toFixed(1)}%</span>
+    </div>`).join('');
+
+  document.getElementById('whale-list').innerHTML = WHALES.map(w => `
+    <div class="whale-item">
+      <span style="font-size:16px">${w.team.split(' ')[0]}</span>
+      <span style="flex:1;font-size:13px;color:var(--text)">${w.team.split(' ').slice(1).join(' ')}</span>
+      <span style="font-family:var(--mono);font-size:12px;color:${w.pos.includes('多头')?'var(--green)':'var(--red)'}">${w.pos}</span>
+      <span style="font-size:11px;color:var(--text3);margin-left:8px">${w.note}</span>
+    </div>`).join('');
+}
+
+// ── MATCHES ───────────────────────────────────────────────────────────────────
+function renderMatchGrid() {
+  document.getElementById('match-grid').innerHTML = MATCHES.map(m => `
+    <div class="match-card ${selectedMatch===m.id?'selected':''}" onclick="selectMatch('${m.id}')">
+      <div class="mc-date">${m.date} · ${m.group}组 · ${m.venue}</div>
+      <div class="mc-flags">${m.home.flag} vs ${m.away.flag}</div>
+      <div class="mc-name">${m.home.name} vs ${m.away.name}</div>
+      <div class="mc-meta">${m.homeP}% · ${m.drawP}% · ${m.awayP}%</div>
+    </div>`).join('');
+}
+
+function selectMatch(id) {
+  selectedMatch = id;
+  renderMatchGrid();
+  const m = MATCHES.find(x=>x.id===id);
+  document.getElementById('match-analysis-box').innerHTML = `
+    <div class="analysis-box">
+      <div style="font-size:12px;color:var(--text3);margin-bottom:1rem;font-family:var(--mono)">${m.date} · ${m.group}组 · ${m.venue}</div>
+      <div class="analysis-probs">
+        <div class="ap-team"><div class="ap-flag">${m.home.flag}</div><div class="ap-pct" style="color:var(--blue)">${m.homeP}%</div><div class="ap-name">${m.home.name}</div></div>
+        <div class="ap-draw"><div class="ap-draw-lbl">平局</div><div class="ap-draw-pct">${m.drawP}%</div></div>
+        <div class="ap-team"><div class="ap-flag">${m.away.flag}</div><div class="ap-pct" style="color:var(--amber)">${m.awayP}%</div><div class="ap-name">${m.away.name}</div></div>
+      </div>
+      <div class="prob-strip">
+        <div style="width:${m.homeP}%;background:var(--blue)"></div>
+        <div style="width:${m.drawP}%;background:var(--bg4)"></div>
+        <div style="width:${m.awayP}%;background:var(--amber)"></div>
+      </div>
+      <div id="ai-match-${id}">
+        <button class="generate-btn" onclick="runMatchAI('${id}')">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          生成 AI 深度分析
+        </button>
+      </div>
+    </div>`;
+}
+
+function runMatchAI(id) {
+  const m = MATCHES.find(x=>x.id===id);
+  const box = document.getElementById(`ai-match-${id}`);
+  box.innerHTML = `<div class="ai-output-box"><span class="ai-thinking">正在分析 ${m.home.name} vs ${m.away.name}...</span></div>`;
+  callClaude(`世界杯赛事分析师视角，深度分析：${m.home.name}（胜率${m.homeP}%）vs ${m.away.name}（胜率${m.awayP}%），平局${m.drawP}%，${m.date}，${m.group}组，${m.venue}。分析：1)战术特点与博弈关键 2)关键球员对位（具名） 3)Polymarket赔率评估——哪方存在价值？ 4)预测比分与进程。中文，专业，200字，分段。`, box);
+}
+
+// ── FEED ──────────────────────────────────────────────────────────────────────
+function renderFeedFilters() {
+  document.getElementById('feed-filters').innerHTML = FEED_CATS.map(c => `
+    <button class="feed-filter-btn ${selectedFeedCat===c?'active':''}" onclick="filterFeed('${c}')">${c}</button>`).join('');
+}
+
+function filterFeed(cat) {
+  selectedFeedCat = cat;
+  renderFeedFilters();
+  const items = cat==='全部' ? FEED : FEED.filter(f=>f.cat===cat);
+  document.getElementById('feed-list').innerHTML = items.map(f => `
+    <div class="feed-item">
+      <div class="feed-src-col">
+        <div class="feed-source">${f.src}</div>
+        <div class="feed-cat">${f.cat}</div>
+      </div>
+      <div style="flex:1">
+        <a href="${f.url}" target="_blank" class="feed-title">${f.title}</a>
+        <div class="feed-time">${f.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── SCREENSHOT MODE ───────────────────────────────────────────────────────────
+function openShot(type) {
+  const body = document.getElementById('shot-body');
+  const ts = document.getElementById('shot-ts');
+  const now = new Date();
+  ts.textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} JST`;
+
+  if (type === 'odds') {
+    body.innerHTML = `
+      <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">夺冠概率 TOP 12 · Polymarket</div>
+      ${TEAMS.slice(0,12).map((t,i)=>`
+        <div class="shot-row">
+          <span class="shot-rank">${String(i+1).padStart(2,'0')}</span>
+          <span class="shot-flag">${t.flag}</span>
+          <span class="shot-name">${t.name}</span>
+          <div class="shot-bar-wrap"><div class="shot-bar" style="width:${Math.min(t.pct*5.5,100)}%;background:${t.color}"></div></div>
+          <span class="shot-pct" style="color:${t.color}">${t.pct}%</span>
+          <span class="shot-chg ${t.chg.startsWith('+')?'chg-up':parseFloat(t.chg)<0?'chg-dn':'chg-neu'}">${t.chg}%</span>
+          <span class="shot-sig sig-badge sig-${t.sig}">${{buy:'买入',sell:'卖出',hold:'持有'}[t.sig]}</span>
+        </div>`).join('')}`;
+  } else if (type === 'signals') {
+    body.innerHTML = `
+      <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Polymarket 交易信号</div>
+      ${SIGNALS.map(s=>`
+        <div class="shot-row" style="align-items:flex-start;gap:8px">
+          <span class="sig-badge sig-${s.action}" style="flex-shrink:0">${{buy:'买入',sell:'卖出',hold:'持有'}[s.action]}</span>
+          <span style="flex:1;font-size:12px;color:var(--text)">${s.team}</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--text3)">${s.conf}%</span>
+        </div>`).join('')}`;
+  } else if (type === 'groups') {
+    body.innerHTML = `
+      <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">小组出线赔率 (前6组)</div>
+      ${GROUPS.slice(0,6).map(g=>`
+        <div style="margin-bottom:6px">
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:3px">小组 ${g.id}</div>
+          ${g.teams.slice(0,2).map((t,i)=>`
+            <div class="shot-row" style="padding:3px 0">
+              <span class="shot-flag">${t.flag}</span>
+              <span style="flex:1;font-size:12px;color:${i===0?'var(--green)':'var(--text2)'}">${t.name}</span>
+              <span style="font-family:var(--mono);font-size:11px;color:${i===0?'var(--green)':'var(--text3)'}">${t.pct}%</span>
+            </div>`).join('')}
+        </div>`).join('')}`;
+  } else if (type === 'bracket') {
+    body.innerHTML = `
+      <div style="font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">淘汰赛预测路径</div>
+      ${[['半决赛',BRACKET.sf],['决赛',[BRACKET.final]]].map(([label,matches])=>`
+        <div style="margin-bottom:8px">
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:4px">${label}</div>
+          ${(Array.isArray(matches)?matches:[matches]).map(m=>`
+            <div class="shot-row">
+              <span class="shot-flag">${m.home.f}</span>
+              <span style="font-size:12px;color:var(--blue);font-weight:500">${m.home.n}</span>
+              <span style="font-size:11px;color:var(--text3);margin:0 6px">vs</span>
+              <span class="shot-flag">${m.away.f}</span>
+              <span style="font-size:12px;color:var(--amber)">${m.away.n}</span>
+              <span style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-left:auto">${m.odds[0]}–${m.odds[1]}–${m.odds[2]}</span>
+            </div>`).join('')}
+        </div>`).join('')}
+      <div style="margin-top:10px;padding:8px;background:var(--green-dim);border:1px solid var(--green);border-radius:var(--radius);text-align:center">
+        <div style="font-size:24px">${BRACKET.champion.f}</div>
+        <div style="font-family:var(--mono);font-size:13px;color:var(--green);font-weight:500">${BRACKET.champion.n} · ${BRACKET.champion.pct}%</div>
+      </div>`;
+  }
+
+  document.getElementById('shot-overlay').classList.remove('hidden');
+}
+
+function closeShot() { document.getElementById('shot-overlay').classList.add('hidden'); }
+function closeShotIfBg(e) { if (e.target.id==='shot-overlay') closeShot(); }
+
+function copyShot() {
+  const titles = {odds:'夺冠赔率',signals:'交易信号',bracket:'淘汰赛预测',groups:'小组赔率'};
+  const top5 = TEAMS.slice(0,5).map((t,i)=>`${i+1}. ${t.flag}${t.name} ${t.pct}% (${t.chg}%)`).join('\n');
+  const text = `⚽ WC2026 Monitor · Polymarket 赔率\n\n🏆 夺冠热门 TOP5:\n${top5}\n\n📊 最强买入: 🇫🇷法国 (置信度82%)\n📉 最强卖出: 🏴󠁧󠁢󠁥󠁮󠁧󠁿英格兰\n\n更多数据: polymarket.com\n#WorldCup2026 #Polymarket #WC2026`;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.shot-copy');
+    btn.textContent = '✓ 已复制！';
+    setTimeout(()=>btn.textContent='复制文本 · 发推特', 2000);
+  });
+}
+
+// ── CLAUDE API ────────────────────────────────────────────────────────────────
+function callClaude(prompt, containerEl) {
+  fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1000, messages:[{role:'user',content:prompt}] })
+  })
+  .then(r => r.json())
+  .then(data => {
+    const text = (data.content||[]).map(c=>c.text||'').join('');
+    if (!text) throw new Error('empty');
+    containerEl.innerHTML = `<div class="ai-output-box">${text.replace(/\n\n/g,'</p><p style="margin-top:.75rem">').replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</div>`;
+  })
+  .catch(() => {
+    containerEl.innerHTML = `<div class="ai-output-box" style="color:var(--text3);font-size:12px;font-style:italic">AI 分析需配置 API Key。部署时使用后端代理模式以启用此功能。</div>`;
+  });
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderOverview();
+renderOddsFilters();
+filterOdds('全部');
+renderBracket();
+renderGroups();
+renderTeamSelector();
+showTeam('西班牙');
+renderSignals();
+renderMatchGrid();
+renderFeedFilters();
+filterFeed('全部');
+</script>
+</body>
+</html>
